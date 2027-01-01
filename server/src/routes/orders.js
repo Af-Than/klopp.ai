@@ -3,15 +3,14 @@ import { z } from 'zod';
 import { Cart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
-import { CANCEL_WINDOW_HOURS, MAX_PER_ITEM, priceOrder } from '../lib/pricing.js';
-import { getTracking } from '../lib/orderTracking.js';
+import { MAX_PER_ITEM, priceOrder } from '../lib/pricing.js';
+import { SHIPPING_AFTER } from '../lib/orderTracking.js';
 import { RETURN_REASONS, evaluateReturnEligibility } from '../lib/returns.js';
 import { getMyOrders, getOrderTracking } from '../services/customerData.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
 const router = Router();
-const SHIPPING_AFTER_MS = 5 * 60 * 1000;
 
 const objectIdParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid order ID'),
@@ -104,8 +103,9 @@ router.post('/', validateBody(placeOrderSchema), async (req, res, next) => {
       );
 
       if (!product) {
-        await undo();
         const existing = await Product.findById(item.product);
+        if (!existing) claimed.items = claimed.items.filter((i) => i !== item); // drop it
+        await undo();
         return res.status(400).json({
           error: existing
             ? `Insufficient stock for "${existing.name}" (available: ${existing.stock})`
@@ -152,27 +152,25 @@ router.post('/', validateBody(placeOrderSchema), async (req, res, next) => {
 
 router.post('/:id/cancel', validateParams(objectIdParamsSchema), async (req, res, next) => {
   try {
-    const now = new Date();
-    const cutoff = new Date(now.getTime() - CANCEL_WINDOW_HOURS * 60 * 60 * 1000);
-    const shippingCutoff = new Date(now.getTime() - SHIPPING_AFTER_MS);
+    const shippingCutoff = new Date(Date.now() - SHIPPING_AFTER);
     // Matching on status makes a second cancel a no-op, so stock is restored once.
     const order = await Order.findOneAndUpdate(
       {
         _id: req.params.id,
         user: req.user.id,
         status: 'placed',
-        createdAt: { $gte: cutoff, $gt: shippingCutoff },
+        createdAt: { $gt: shippingCutoff },
       },
       { status: 'cancelled', cancelledAt: new Date() },
       { new: true }
     );
     if (!order) {
       return res.status(400).json({
-        error: `Only your own orders from the last ${CANCEL_WINDOW_HOURS} hours can be cancelled before shipping`,
+        error: 'Only your own orders that have not shipped can be cancelled',
       });
     }
     await restoreStock(order.items);
-    return res.json({ order, tracking: getTracking(order) });
+    return res.json(await getOrderTracking(req.user.id, order._id));
   } catch (error) {
     return next(error);
   }
@@ -224,7 +222,7 @@ router.post(
         return res.status(400).json({ error: 'Return already requested for this item' });
       }
 
-      return res.json({ order, tracking: getTracking(order, now) });
+      return res.json(await getOrderTracking(req.user.id, order._id));
     } catch (error) {
       return next(error);
     }

@@ -1,6 +1,6 @@
 // Downloads openly licensed photos from Wikimedia Commons: npm run images, then npm run seed.
 // Photos are representative, not the exact (fictional) products. Check them and CREDITS.md.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const SEARCHES = {
   'soundcraft-pro-wireless-anc-headphones': 'wireless headphones',
@@ -13,12 +13,6 @@ const SEARCHES = {
   'castcraft-cast-iron-skillet-26cm': 'cast iron skillet',
   'pureair-hepa-13-desk-air-purifier': 'air purifier',
   'nordicweave-cotton-bath-towel-set': 'bath towels',
-  'taskbeam-led-architect-desk-lamp': 'desk lamp',
-  'designing-data-intensive-applications': 'server rack',
-  'clean-architecture-craftsman-guide': 'stack of books',
-  'the-pragmatic-programmer-20th': 'programming books',
-  'atomic-habits-james-clear': 'open book',
-  'deep-work-cal-newport': 'reading book desk',
   'everyday-crewneck-organic-cotton-tshirt': 'plain t-shirt',
   'commuter-28l-laptop-backpack': 'backpack',
   'trailstride-canvas-low-top-sneakers': 'canvas sneakers',
@@ -26,7 +20,6 @@ const SEARCHES = {
   'merinoblend-ribbed-knit-beanie': 'knit cap',
   'gripcore-6mm-non-slip-yoga-mat': 'yoga mat',
   'insulated-steel-bottle-1l': 'stainless steel water bottle',
-  'flexband-5-level-resistance-set': 'resistance band exercise',
   'speedskip-ball-bearing-jump-rope': 'jump rope',
   'irongrip-adjustable-hand-strengthener': 'hand gripper',
   'gridnote-a5-dotted-notebook': 'notebook stationery',
@@ -54,7 +47,13 @@ async function findPhoto(term) {
 }
 
 await mkdir(OUT, { recursive: true });
-const credits = ['# Photo credits (Wikimedia Commons)', ''];
+// Keep credits for photos downloaded on earlier runs.
+const credits = new Map();
+const previous = await readFile(new URL('CREDITS.md', OUT), 'utf8').catch(() => '');
+for (const line of previous.split('\n')) {
+  const match = line.match(/^- ([a-z0-9-]+):/);
+  if (match) credits.set(match[1], line);
+}
 
 for (const [slug, term] of Object.entries(SEARCHES)) {
   try {
@@ -64,7 +63,7 @@ for (const [slug, term] of Object.entries(SEARCHES)) {
     if (!res.ok) throw new Error(`download returned ${res.status}`);
     await writeFile(new URL(`${slug}.jpg`, OUT), Buffer.from(await res.arrayBuffer()));
     const meta = info.extmetadata;
-    credits.push(`- ${slug}: ${plain(meta.Artist?.value) || 'unknown'}, ${meta.LicenseShortName.value}, ${info.descriptionurl}`);
+    credits.set(slug, `- ${slug}: ${plain(meta.Artist?.value) || 'unknown'}, ${meta.LicenseShortName.value}, ${info.descriptionurl}`);
     console.log(`ok      ${slug}`);
   } catch (error) {
     console.log(`skipped ${slug}: ${error.message}`);
@@ -72,5 +71,8 @@ for (const [slug, term] of Object.entries(SEARCHES)) {
   await new Promise((resolve) => setTimeout(resolve, 1000)); // be polite to the API
 }
 
-await writeFile(new URL('CREDITS.md', OUT), `${credits.join('\n')}\n`);
+await writeFile(
+  new URL('CREDITS.md', OUT),
+  `# Photo credits (Wikimedia Commons)\n\n${[...credits.values()].join('\n')}\n`
+);
 console.log('Done. Now run: npm run seed');

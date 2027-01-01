@@ -44,4 +44,4 @@ Phase 1 is done when a customer can sign up, search, add to cart, order and see 
 order, and cannot see anyone else's.
 
 ## Store rules (keep server and UI in step)
-See server/src/lib/pricing.js: 5 per product, delivery fee, coupons, 24h cancel window.
+See server/src/lib/pricing.js: 5 per product, delivery fee, coupons, cancel before shipping (lib/orderTracking.js), returns (lib/returns.js).

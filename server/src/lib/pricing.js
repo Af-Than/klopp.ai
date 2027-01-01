@@ -2,11 +2,10 @@
 export const MAX_PER_ITEM = 5;
 export const FREE_DELIVERY_OVER = 499;
 export const DELIVERY_FEE = 49;
-export const CANCEL_WINDOW_HOURS = 24;
 
 export const COUPONS = {
-  KLOPP10: { label: '10% off orders over ₹999 (max ₹500)', minSubtotal: 999, percent: 10, maxOff: 500 },
-  WELCOME100: { label: '₹100 off your first order over ₹499', minSubtotal: 499, flat: 100, firstOrderOnly: true },
+  KLOPP10: { label: '10% off orders of ₹999 or more (max ₹500)', minSubtotal: 999, percent: 10, maxOff: 500 },
+  WELCOME100: { label: '₹100 off your first order of ₹499 or more', minSubtotal: 499, flat: 100, firstOrderOnly: true },
 };
 
 export function priceOrder({ subtotal, code = '', isFirstOrder = false }) {

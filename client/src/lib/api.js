@@ -10,6 +10,10 @@ export async function apiFetch(path, options = {}) {
   });
 
   const data = await res.json().catch(() => ({}));
+  // An expired session should show as logged out, not as random failures.
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    window.dispatchEvent(new Event('klopp:unauthorized'));
+  }
   if (!res.ok) {
     const err = new Error(data.error || 'Request failed');
     err.status = res.status;

@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
+import { apiFetch } from '../lib/api.js';
+import { useAuth } from './AuthContext.jsx';
+
 // Other open tabs listen here and reload their cart.
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('klopp-cart') : null;
 const announce = () => channel?.postMessage('changed');
-import { apiFetch } from '../lib/api.js';
-import { useAuth } from './AuthContext.jsx';
 
 const CartContext = createContext(null);
 
@@ -14,7 +15,6 @@ export function CartProvider({ children }) {
   const { user } = useAuth();
   const [cart, setCart] = useState(EMPTY_CART);
   const [cartLoading, setCartLoading] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const refreshCart = useCallback(async ({ silent = false } = {}) => {
     if (!user) {
@@ -26,7 +26,8 @@ export function CartProvider({ children }) {
       const data = await apiFetch('/api/cart');
       setCart(data);
     } catch {
-      setCart(EMPTY_CART);
+      // A background refresh that fails keeps the cart already on screen.
+      if (!silent) setCart(EMPTY_CART);
     } finally {
       setCartLoading(false);
     }
@@ -91,8 +92,6 @@ export function CartProvider({ children }) {
       value={{
         cart,
         cartLoading,
-        drawerOpen,
-        setDrawerOpen,
         refreshCart,
         addToCart,
         updateQuantity,

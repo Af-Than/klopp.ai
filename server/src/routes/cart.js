@@ -73,6 +73,7 @@ router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
   try {
+    await buildCartResponse(req.user.id); // prunes deleted products
     const data = await getMyCart(req.user.id);
     return res.status(200).json(data);
   } catch (error) {
@@ -154,7 +155,7 @@ router.patch(
           await cart.save();
           return res.status(404).json({ error: 'Product no longer exists' });
         }
-        if (quantity > product.stock) {
+        if (quantity > cart.items[itemIndex].quantity && quantity > product.stock) {
           return res.status(400).json({
             error: `Only ${product.stock} unit(s) available in stock`,
           });

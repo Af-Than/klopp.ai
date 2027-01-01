@@ -37,10 +37,15 @@ test('cancelled orders expose only the cancelled timeline stage', () => {
   assert.equal(tracking.estimatedDelivery, null);
 });
 
-test('cancellation is allowed before shipping and within the 24-hour window', () => {
+test('cancellation is allowed only before shipping', () => {
   assert.equal(canCancelOrder(order(), new Date(createdAt.getTime() + 4 * 60_000)), true);
   assert.equal(canCancelOrder(order(), new Date(createdAt.getTime() + 5 * 60_000)), false);
   assert.equal(canCancelOrder(order(), new Date(createdAt.getTime() + 24 * 60 * 60 * 1000)), false);
   assert.equal(canCancelOrder(order(), new Date(createdAt.getTime() + 24 * 60 * 60 * 1000 + 1)), false);
   assert.equal(canCancelOrder(order({ status: 'cancelled' }), new Date(createdAt.getTime() + 60_000)), false);
+});
+
+test('cancellation closes the moment an order ships', () => {
+  assert.equal(canCancelOrder(order(), new Date(createdAt.getTime() + 5 * 60_000 - 1)), true);
+  assert.equal(getTracking(order(), new Date(createdAt.getTime() + 5 * 60_000)).canCancel, false);
 });

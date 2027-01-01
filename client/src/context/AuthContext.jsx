@@ -22,6 +22,12 @@ export function AuthProvider({ children }) {
     refreshMe();
   }, [refreshMe]);
 
+  useEffect(() => {
+    const signOut = () => setUser(null);
+    window.addEventListener('klopp:unauthorized', signOut);
+    return () => window.removeEventListener('klopp:unauthorized', signOut);
+  }, []);
+
   async function login(email, password) {
     const data = await apiFetch('/api/auth/login', {
       method: 'POST',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import Header from './components/Header.jsx';
 import CartPopup from './components/CartPopup.jsx';
@@ -14,7 +14,6 @@ import OrdersPage from './pages/OrdersPage.jsx';
 import HelpPage from './pages/HelpPage.jsx';
 import DealsPage from './pages/DealsPage.jsx';
 import WishlistPage from './pages/WishlistPage.jsx';
-import CartDrawer from './components/CartDrawer.jsx';
 import { WishlistProvider } from './context/WishlistContext.jsx';
 
 function AppShell() {
@@ -24,6 +23,9 @@ function AppShell() {
 
   const [addingId, setAddingId] = useState(null);
   const [popup, setPopup] = useState(null);
+
+  // Stable, so background re-renders do not restart the popup timer.
+  const closePopup = useCallback(() => setPopup(null), []);
 
   async function handleAddToCart(product, quantity = 1) {
     if (!user) {
@@ -73,7 +75,7 @@ function AppShell() {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <Header cartCount={cart.itemCount} user={user} onLogout={handleLogout} />
-      <CartPopup popup={popup} onClose={() => setPopup(null)} />
+      <CartPopup popup={popup} onClose={closePopup} />
 
       <main className="mx-auto max-w-7xl px-4 py-6 pb-20">
         <Routes>
@@ -100,8 +102,6 @@ function AppShell() {
           <Route path="/signup" element={<SignupPage />} />
         </Routes>
       </main>
-
-      <CartDrawer />
 
       {/* Reserved bottom-right slot for the Phase 3 AI assistant button */}
       <div

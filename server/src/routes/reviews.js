@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { DELIVERY_AFTER } from '../lib/orderTracking.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Review } from '../models/Review.js';
@@ -32,9 +33,14 @@ router.get('/', validateParams(paramsSchema), async (req, res, next) => {
 router.post('/', requireAuth, validateParams(paramsSchema), validateBody(reviewSchema), async (req, res, next) => {
   try {
     const productId = new mongoose.Types.ObjectId(req.params.id);
-    const bought = await Order.exists({ user: req.user.id, status: 'placed', 'items.product': productId });
+    const bought = await Order.exists({
+      user: req.user.id,
+      status: 'placed',
+      'items.product': productId,
+      createdAt: { $lte: new Date(Date.now() - DELIVERY_AFTER) },
+    });
     if (!bought) {
-      return res.status(403).json({ error: 'Only customers who ordered this product can review it' });
+      return res.status(403).json({ error: 'You can review this product after it has been delivered to you' });
     }
 
     const user = await User.findById(req.user.id);

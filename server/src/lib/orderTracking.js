@@ -1,8 +1,6 @@
-import { CANCEL_WINDOW_HOURS } from './pricing.js';
-
 const MINUTE = 60 * 1000;
-const SHIPPING_AFTER = 5 * MINUTE;
-const DELIVERY_AFTER = 15 * MINUTE;
+export const SHIPPING_AFTER = 5 * MINUTE; // cancellation closes here
+export const DELIVERY_AFTER = 15 * MINUTE;
 
 const STAGES = [
   { name: 'Confirmed', elapsed: 0 },
@@ -17,12 +15,7 @@ const COURIERS = ['Aarav Sharma', 'Diya Patel', 'Kabir Mehta'];
 export function canCancelOrder(order, now = new Date()) {
   const createdAt = new Date(order.createdAt).getTime();
   const age = new Date(now).getTime() - createdAt;
-  return (
-    order.status === 'placed' &&
-    age >= 0 &&
-    age <= CANCEL_WINDOW_HOURS * 60 * MINUTE &&
-    age < SHIPPING_AFTER
-  );
+  return order.status === 'placed' && age >= 0 && age < SHIPPING_AFTER;
 }
 
 export function getTracking(order, now = new Date()) {

@@ -29,7 +29,13 @@ const createProductSchema = z.object({
   price: z.coerce.number().min(0),
   stock: z.coerce.number().int().min(0),
   mrp: z.coerce.number().min(0).optional(),
-  imageUrl: z.string().trim().url().or(z.literal('')).default(''),
+  imageUrl: z
+    .string()
+    .trim()
+    .url()
+    .or(z.string().regex(/^\/products\/[a-z0-9-]+\.(jpg|svg)$/))
+    .or(z.literal(''))
+    .default(''),
 });
 
 const updateProductSchema = createProductSchema.partial().refine(

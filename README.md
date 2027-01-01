@@ -13,8 +13,9 @@ bundled illustrations are used.
 
 ## Store rules
 - Max 5 of one product per order
-- Free delivery over ₹499, otherwise ₹49
+- Free delivery from ₹499, otherwise ₹49
 - Coupons: KLOPP10, WELCOME100
-- Orders can be cancelled within 24 hours
-- Only buyers can review
+- Orders can be cancelled until they ship (5 simulated minutes)
+- Returns within 7 days of delivery
+- Only buyers can review, after delivery
 - Passwords need 8+ characters with a letter and a number (new signups)

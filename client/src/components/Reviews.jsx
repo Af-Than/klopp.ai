@@ -57,7 +57,7 @@ export default function Reviews({ productId, onSaved }) {
             value={comment}
             maxLength={1000}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Share your experience (buyers only)"
+            placeholder="Share your experience (after delivery)"
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
           />
           <Button type="submit" variant="secondary" size="sm">Submit review</Button>

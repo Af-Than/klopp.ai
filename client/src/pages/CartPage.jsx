@@ -103,6 +103,7 @@ export default function CartPage() {
 
   async function handlePlaceOrder(e) {
     e.preventDefault();
+    if (!quote) return; // otherwise an applied coupon would be dropped silently
     setPlacing(true);
     setError('');
     try {
@@ -170,6 +171,13 @@ export default function CartPage() {
                 <p className="text-xs text-slate-500">
                   Unit price: <Price amount={product.price} className="text-xs" />
                 </p>
+                {quantity > product.stock && (
+                  <p className="text-xs font-medium text-red-600">
+                    {product.stock === 0
+                      ? 'Out of stock. Remove it to check out.'
+                      : `Only ${product.stock} left. Lower the quantity to check out.`}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-4 sm:justify-end">
@@ -314,7 +322,7 @@ export default function CartPage() {
               variant="primary"
               size="lg"
               className="w-full"
-              disabled={placing}
+              disabled={placing || !quote}
             >
               {placing ? 'Placing Order...' : 'Place Order'}
             </Button>

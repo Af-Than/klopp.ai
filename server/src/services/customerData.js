@@ -26,6 +26,7 @@ function sanitizeOrder(order, now = new Date()) {
   return {
     _id: order._id,
     status: order.status,
+    displayStatus: tracking.stage, // what the customer should be told
     subtotal: order.subtotal,
     discount: order.discount,
     deliveryFee: order.deliveryFee,

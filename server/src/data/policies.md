@@ -13,7 +13,7 @@ All rules below reflect the exact behavior enforced by the KLOPP server.
   - **Delivered:** 15 minutes
 
 ## Cancellation
-- You can cancel your own order only **before it reaches the Shipped stage** (within 5 minutes of placement) and within the **24-hour** cancellation window.
+- You can cancel your own order only **before it reaches the Shipped stage** (within 5 minutes of placement).
 - Once an order is cancelled, its stock is restored and its tracking shows only **Cancelled**.
 - Cancelled orders cannot be un-cancelled or returned.
 
@@ -27,6 +27,9 @@ All rules below reflect the exact behavior enforced by the KLOPP server.
   - Not as described
   - No longer needed
 - **Status & Refunds:** Return requests are saved with status **requested**. No real payment or refund is processed in this local store.
+
+## Reviews
+- You can review a product only **after it has been delivered** to you.
 
 ## Coupons
 - **`KLOPP10`:** 10% off orders with a subtotal of **₹999 or more**, up to a maximum discount of **₹500**.

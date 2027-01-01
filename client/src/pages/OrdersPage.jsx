@@ -47,12 +47,29 @@ export default function OrdersPage() {
     };
   }, [user, authLoading]);
 
+  // Tracking moves with time, so re-read it while the page is open.
+  useEffect(() => {
+    if (!user) return undefined;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      apiFetch('/api/orders')
+        .then((data) => setOrders(data.orders || []))
+        .catch(() => {});
+    };
+    const timer = setInterval(refresh, 15000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [user]);
+
   async function cancelOrder(id) {
     if (!window.confirm('Cancel this order?')) return;
     setError('');
     try {
-      const { order, tracking } = await apiFetch(`/api/orders/${id}/cancel`, { method: 'POST' });
-      setOrders((list) => list.map((o) => (o._id === id ? { ...order, tracking } : o)));
+      const { order } = await apiFetch(`/api/orders/${id}/cancel`, { method: 'POST' });
+      setOrders((list) => list.map((o) => (o._id === id ? order : o)));
     } catch (err) {
       setError(err.message);
     }
@@ -62,27 +79,11 @@ export default function OrdersPage() {
     setSubmittingReturn(true);
     setError('');
     try {
-      const { order, tracking } = await apiFetch(
-        `/api/orders/${orderId}/items/${productId}/return`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ reason: returnReason }),
-        }
-      );
-      setOrders((list) =>
-        list.map((o) =>
-          o._id === orderId
-            ? {
-                ...order,
-                tracking,
-                items: (order.items || []).map((it) => ({
-                  ...it,
-                  canReturn: !it.returnRequest?.status,
-                })),
-              }
-            : o
-        )
-      );
+      const { order } = await apiFetch(`/api/orders/${orderId}/items/${productId}/return`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: returnReason }),
+      });
+      setOrders((list) => list.map((o) => (o._id === orderId ? order : o)));
       setReturnTarget(null);
     } catch (err) {
       setError(err.message);
@@ -159,7 +160,7 @@ export default function OrdersPage() {
               <div>
                 <span className="block uppercase text-slate-400">Status</span>
                 <span className="inline-block rounded bg-slate-200 px-2 py-0.5 font-semibold capitalize text-slate-800">
-                  {order.status}
+                  {order.displayStatus}
                 </span>
               </div>
             </div>
@@ -276,18 +277,28 @@ export default function OrdersPage() {
                   </p>
                   {order.tracking.estimatedDelivery && (
                     <p className="mt-1 text-xs text-slate-600">
-                      Estimated delivery: {new Date(order.tracking.estimatedDelivery).toLocaleString('en-IN')}
+                      {order.tracking.stage === 'Delivered' ? 'Delivered on' : 'Estimated delivery'}:{' '}
+                      {new Date(order.tracking.estimatedDelivery).toLocaleString('en-IN')}
                     </p>
                   )}
                 </div>
               </div>
               <ol className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-                {order.tracking.timeline.map(({ stage, timestamp }) => (
-                  <li key={stage} className="text-xs text-slate-600">
-                    <span className="font-medium text-slate-800">{stage}</span>
-                    <span className="ml-1">{new Date(timestamp).toLocaleString('en-IN')}</span>
-                  </li>
-                ))}
+                {order.tracking.timeline.map(({ stage, timestamp }) => {
+                  // Stages still ahead are greyed out and marked as expected.
+                  const done = new Date(timestamp) <= new Date() || stage === order.tracking.stage;
+                  return (
+                    <li key={stage} className={`text-xs ${done ? 'text-slate-600' : 'text-slate-400'}`}>
+                      <span className={`font-medium ${done ? 'text-slate-800' : ''}`}>
+                        {done ? '✓ ' : ''}{stage}
+                      </span>
+                      <span className="ml-1">
+                        {done ? '' : 'expected '}
+                        {new Date(timestamp).toLocaleString('en-IN')}
+                      </span>
+                    </li>
+                  );
+                })}
               </ol>
             </section>
           )}
