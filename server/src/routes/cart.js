@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Cart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
 import { MAX_PER_ITEM } from '../lib/pricing.js';
+import { getMyCart } from '../services/customerData.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
@@ -72,7 +73,7 @@ router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
   try {
-    const data = await buildCartResponse(req.user.id);
+    const data = await getMyCart(req.user.id);
     return res.status(200).json(data);
   } catch (error) {
     return next(error);

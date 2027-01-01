@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Product } from '../models/Product.js';
+import { searchProducts } from '../services/customerData.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 
@@ -70,42 +71,8 @@ const SORT_MAP = {
 
 router.get('/', validateQuery(listQuerySchema), async (req, res, next) => {
   try {
-    const { q, category, minPrice, maxPrice, sort, page, limit, deals } = req.query;
-    const filter = {};
-
-    if (category && category.toLowerCase() !== 'all') {
-      filter.category = category;
-    }
-
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      filter.price = {};
-      if (minPrice !== undefined) filter.price.$gte = minPrice;
-      if (maxPrice !== undefined) filter.price.$lte = maxPrice;
-    }
-
-    if (q) {
-      const regex = new RegExp(escapeRegex(q), 'i');
-      filter.$or = [{ name: regex }, { description: regex }, { category: regex }];
-    }
-
-    if (deals === 'true') {
-      filter.$expr = { $gt: ['$mrp', '$price'] };
-    }
-
-    const skip = (page - 1) * limit;
-    const [products, total, categories] = await Promise.all([
-      Product.find(filter).sort(SORT_MAP[sort]).skip(skip).limit(limit),
-      Product.countDocuments(filter),
-      Product.distinct('category'),
-    ]);
-
-    return res.status(200).json({
-      products,
-      categories: categories.sort(),
-      total,
-      page,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
-    });
+    const data = await searchProducts(req.query);
+    return res.status(200).json(data);
   } catch (error) {
     return next(error);
   }

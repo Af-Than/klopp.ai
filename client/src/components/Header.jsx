@@ -230,6 +230,12 @@ export default function Header({
               {cat}
             </Link>
           ))}
+          <Link
+            to="/help"
+            className="ml-auto shrink-0 rounded px-2.5 py-1 text-teal-100 transition-colors hover:bg-teal-700 hover:text-white"
+          >
+            Help &amp; Policies
+          </Link>
         </div>
       </div>
     </header>

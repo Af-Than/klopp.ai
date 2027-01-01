@@ -5,11 +5,22 @@ import Price from '../components/Price.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiFetch } from '../lib/api.js';
 
+const RETURN_REASONS = [
+  'Damaged or defective',
+  'Wrong item received',
+  'Missing parts or accessories',
+  'Not as described',
+  'No longer needed',
+];
+
 export default function OrdersPage() {
   const { user, authLoading } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [returnTarget, setReturnTarget] = useState(null);
+  const [returnReason, setReturnReason] = useState(RETURN_REASONS[0]);
+  const [submittingReturn, setSubmittingReturn] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -44,6 +55,39 @@ export default function OrdersPage() {
       setOrders((list) => list.map((o) => (o._id === id ? { ...order, tracking } : o)));
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function submitReturn(orderId, productId) {
+    setSubmittingReturn(true);
+    setError('');
+    try {
+      const { order, tracking } = await apiFetch(
+        `/api/orders/${orderId}/items/${productId}/return`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason: returnReason }),
+        }
+      );
+      setOrders((list) =>
+        list.map((o) =>
+          o._id === orderId
+            ? {
+                ...order,
+                tracking,
+                items: (order.items || []).map((it) => ({
+                  ...it,
+                  canReturn: !it.returnRequest?.status,
+                })),
+              }
+            : o
+        )
+      );
+      setReturnTarget(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmittingReturn(false);
     }
   }
 
@@ -130,35 +174,94 @@ export default function OrdersPage() {
           </div>
 
           <div className="divide-y divide-slate-100 p-4">
-            {order.items.map((item, idx) => (
-              <div
-                key={`${order._id}-${idx}`}
-                className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="flex items-center gap-3">
-                  <img
-                    src={
-                      item.imageUrl ||
-                      `https://placehold.co/160x120/f1f5f9/0f172a?text=${encodeURIComponent(
-                        item.name
-                      )}`
-                    }
-                    alt={item.name}
-                    className="h-14 w-16 rounded border border-slate-100 bg-slate-100 object-cover"
-                  />
-                  <div>
-                    <Link
-                      to={`/products/${item.product}`}
-                      className="text-sm font-semibold text-slate-900 hover:text-teal-800"
-                    >
-                      {item.name}
-                    </Link>
-                    <p className="text-xs text-slate-500">Qty: {item.quantity}</p>
+            {order.items.map((item, idx) => {
+              const isReturning =
+                returnTarget?.orderId === order._id && returnTarget?.productId === item.product;
+
+              return (
+                <div key={`${order._id}-${idx}`} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={
+                          item.imageUrl ||
+                          `https://placehold.co/160x120/f1f5f9/0f172a?text=${encodeURIComponent(
+                            item.name
+                          )}`
+                        }
+                        alt={item.name}
+                        className="h-14 w-16 rounded border border-slate-100 bg-slate-100 object-cover"
+                      />
+                      <div>
+                        <Link
+                          to={`/products/${item.product}`}
+                          className="text-sm font-semibold text-slate-900 hover:text-teal-800"
+                        >
+                          {item.name}
+                        </Link>
+                        <p className="text-xs text-slate-500">Qty: {item.quantity}</p>
+                        {item.returnRequest?.status && (
+                          <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                            Return {item.returnRequest.status} · {item.returnRequest.reason}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {item.canReturn && !item.returnRequest?.status && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setReturnTarget({ orderId: order._id, productId: item.product });
+                            setReturnReason(RETURN_REASONS[0]);
+                          }}
+                        >
+                          Return item
+                        </Button>
+                      )}
+                      <Price amount={item.price * item.quantity} className="text-sm" />
+                    </div>
                   </div>
+
+                  {isReturning && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+                      <label className="text-xs font-medium text-slate-700">
+                        Reason:
+                        <select
+                          value={returnReason}
+                          onChange={(e) => setReturnReason(e.target.value)}
+                          className="ml-2 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800"
+                        >
+                          {RETURN_REASONS.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={submittingReturn}
+                        onClick={() => submitReturn(order._id, item.product)}
+                      >
+                        {submittingReturn ? 'Submitting...' : 'Submit Return'}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={submittingReturn}
+                        onClick={() => setReturnTarget(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </div>
-                <Price amount={item.price * item.quantity} className="text-sm" />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {order.tracking && (

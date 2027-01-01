@@ -11,6 +11,7 @@ import CartPage from './pages/CartPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
+import HelpPage from './pages/HelpPage.jsx';
 import DealsPage from './pages/DealsPage.jsx';
 import WishlistPage from './pages/WishlistPage.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
@@ -94,6 +95,7 @@ function AppShell() {
           <Route path="/wishlist" element={<WishlistPage onAddToCart={handleAddToCart} addingId={addingId} />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/help" element={<HelpPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
         </Routes>

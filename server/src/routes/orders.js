@@ -6,6 +6,7 @@ import { Order } from '../models/Order.js';
 import { CANCEL_WINDOW_HOURS, MAX_PER_ITEM, priceOrder } from '../lib/pricing.js';
 import { getTracking } from '../lib/orderTracking.js';
 import { RETURN_REASONS, evaluateReturnEligibility } from '../lib/returns.js';
+import { getMyOrders, getOrderTracking } from '../services/customerData.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
@@ -232,13 +233,8 @@ router.post(
 
 router.get('/', async (req, res, next) => {
   try {
-    const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 });
-    return res.status(200).json({
-      orders: orders.map((order) => ({
-        ...order.toObject(),
-        tracking: getTracking(order),
-      })),
-    });
+    const orders = await getMyOrders(req.user.id);
+    return res.status(200).json({ orders });
   } catch (error) {
     return next(error);
   }
@@ -246,11 +242,11 @@ router.get('/', async (req, res, next) => {
 
 router.get('/:id', validateParams(objectIdParamsSchema), async (req, res, next) => {
   try {
-    const order = await Order.findOne({ _id: req.params.id, user: req.user.id });
-    if (!order) {
+    const result = await getOrderTracking(req.user.id, req.params.id);
+    if (!result) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    return res.status(200).json({ order });
+    return res.status(200).json(result);
   } catch (error) {
     return next(error);
   }

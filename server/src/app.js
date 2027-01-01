@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import productRoutes from './routes/products.js';
 import cartRoutes from './routes/cart.js';
 import orderRoutes from './routes/orders.js';
+import policyRoutes from './routes/policies.js';
 import reviewRoutes from './routes/reviews.js';
 import wishlistRoutes from './routes/wishlist.js';
 
@@ -40,6 +41,7 @@ export function createApp() {
   app.use('/api/wishlist', wishlistRoutes);
   app.use('/api/cart', cartRoutes);
   app.use('/api/orders', orderRoutes);
+  app.use('/api/policies', policyRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
