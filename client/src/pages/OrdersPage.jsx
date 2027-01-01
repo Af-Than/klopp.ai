@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Button from '../components/Button.jsx';
+import Price from '../components/Price.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { apiFetch } from '../lib/api.js';
+
+export default function OrdersPage() {
+  const { user, authLoading } = useAuth();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError('');
+    apiFetch('/api/orders')
+      .then((data) => {
+        if (active) setOrders(data.orders || []);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, authLoading]);
+
+  if (authLoading || loading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-32 animate-pulse rounded-lg border border-slate-200 bg-white" />
+        <div className="h-32 animate-pulse rounded-lg border border-slate-200 bg-white" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-xs">
+        <h1 className="text-xl font-bold text-slate-900">My Orders</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Please log in to view your order history.
+        </p>
+        <Link to="/login" className="mt-4 inline-block">
+          <Button variant="primary">Login</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold text-slate-900">My Orders</h1>
+
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {!error && orders.length === 0 && (
+        <div className="rounded-lg border border-slate-200 bg-white p-10 text-center shadow-xs">
+          <p className="text-base font-semibold text-slate-900">
+            You haven&apos;t placed any orders yet
+          </p>
+          <Link to="/products" className="mt-4 inline-block">
+            <Button variant="primary">Start Shopping</Button>
+          </Link>
+        </div>
+      )}
+
+      {orders.map((order) => (
+        <div
+          key={order._id}
+          className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            <div className="flex flex-wrap gap-6">
+              <div>
+                <span className="block uppercase text-slate-400">Order Placed</span>
+                <span className="font-medium text-slate-800">
+                  {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
+              </div>
+              <div>
+                <span className="block uppercase text-slate-400">Total</span>
+                <Price amount={order.total} className="text-xs font-semibold" />
+              </div>
+              <div>
+                <span className="block uppercase text-slate-400">Status</span>
+                <span className="inline-block rounded bg-emerald-100 px-2 py-0.5 font-semibold capitalize text-emerald-800">
+                  {order.status}
+                </span>
+              </div>
+            </div>
+            <div className="font-mono text-xs text-slate-500">ID: {order._id}</div>
+          </div>
+
+          <div className="divide-y divide-slate-100 p-4">
+            {order.items.map((item, idx) => (
+              <div
+                key={`${order._id}-${idx}`}
+                className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+              >
+                <div className="flex items-center gap-3">
+                  <img
+                    src={
+                      item.imageUrl ||
+                      `https://placehold.co/160x120/f1f5f9/0f172a?text=${encodeURIComponent(
+                        item.name
+                      )}`
+                    }
+                    alt={item.name}
+                    className="h-14 w-16 rounded border border-slate-100 bg-slate-100 object-cover"
+                  />
+                  <div>
+                    <Link
+                      to={`/products/${item.product}`}
+                      className="text-sm font-semibold text-slate-900 hover:text-teal-800"
+                    >
+                      {item.name}
+                    </Link>
+                    <p className="text-xs text-slate-500">Qty: {item.quantity}</p>
+                  </div>
+                </div>
+                <Price amount={item.price * item.quantity} className="text-sm" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
