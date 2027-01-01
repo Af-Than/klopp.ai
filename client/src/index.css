@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+@keyframes klopp-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-klopp-progress {
+  transform-origin: left center;
+  animation: klopp-shrink 3.5s linear forwards;
+}

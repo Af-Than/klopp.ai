@@ -40,8 +40,8 @@ export default function OrdersPage() {
     if (!window.confirm('Cancel this order?')) return;
     setError('');
     try {
-      const { order } = await apiFetch(`/api/orders/${id}/cancel`, { method: 'POST' });
-      setOrders((list) => list.map((o) => (o._id === id ? order : o)));
+      const { order, tracking } = await apiFetch(`/api/orders/${id}/cancel`, { method: 'POST' });
+      setOrders((list) => list.map((o) => (o._id === id ? { ...order, tracking } : o)));
     } catch (err) {
       setError(err.message);
     }
@@ -121,7 +121,7 @@ export default function OrdersPage() {
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-slate-500">ID: {order._id}</span>
-              {order.status === 'placed' && Date.now() - new Date(order.createdAt) < 24 * 60 * 60 * 1000 && (
+              {order.tracking?.canCancel && (
                 <Button variant="outline" size="sm" onClick={() => cancelOrder(order._id)}>
                   Cancel order
                 </Button>
@@ -160,6 +160,34 @@ export default function OrdersPage() {
               </div>
             ))}
           </div>
+
+          {order.tracking && (
+            <section className="border-t border-slate-200 bg-slate-50 p-4" aria-label="Simulated order tracking">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Simulated tracking · {order.tracking.stage}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Courier: {order.tracking.courierName} · Tracking ID: {order.tracking.trackingId}
+                  </p>
+                  {order.tracking.estimatedDelivery && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      Estimated delivery: {new Date(order.tracking.estimatedDelivery).toLocaleString('en-IN')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <ol className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                {order.tracking.timeline.map(({ stage, timestamp }) => (
+                  <li key={stage} className="text-xs text-slate-600">
+                    <span className="font-medium text-slate-800">{stage}</span>
+                    <span className="ml-1">{new Date(timestamp).toLocaleString('en-IN')}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
       ))}
     </div>

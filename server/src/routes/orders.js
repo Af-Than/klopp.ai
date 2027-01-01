@@ -4,13 +4,25 @@ import { Cart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
 import { CANCEL_WINDOW_HOURS, MAX_PER_ITEM, priceOrder } from '../lib/pricing.js';
+import { getTracking } from '../lib/orderTracking.js';
+import { RETURN_REASONS, evaluateReturnEligibility } from '../lib/returns.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
 const router = Router();
+const SHIPPING_AFTER_MS = 5 * 60 * 1000;
 
 const objectIdParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid order ID'),
+});
+
+const returnParamsSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid order ID'),
+  productId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid product ID'),
+});
+
+const returnBodySchema = z.object({
+  reason: z.enum(RETURN_REASONS),
 });
 
 const placeOrderSchema = z.object({
@@ -139,27 +151,94 @@ router.post('/', validateBody(placeOrderSchema), async (req, res, next) => {
 
 router.post('/:id/cancel', validateParams(objectIdParamsSchema), async (req, res, next) => {
   try {
-    const cutoff = new Date(Date.now() - CANCEL_WINDOW_HOURS * 60 * 60 * 1000);
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - CANCEL_WINDOW_HOURS * 60 * 60 * 1000);
+    const shippingCutoff = new Date(now.getTime() - SHIPPING_AFTER_MS);
     // Matching on status makes a second cancel a no-op, so stock is restored once.
     const order = await Order.findOneAndUpdate(
-      { _id: req.params.id, user: req.user.id, status: 'placed', createdAt: { $gte: cutoff } },
+      {
+        _id: req.params.id,
+        user: req.user.id,
+        status: 'placed',
+        createdAt: { $gte: cutoff, $gt: shippingCutoff },
+      },
       { status: 'cancelled', cancelledAt: new Date() },
       { new: true }
     );
     if (!order) {
-      return res.status(400).json({ error: `Only your own orders from the last ${CANCEL_WINDOW_HOURS} hours can be cancelled` });
+      return res.status(400).json({
+        error: `Only your own orders from the last ${CANCEL_WINDOW_HOURS} hours can be cancelled before shipping`,
+      });
     }
     await restoreStock(order.items);
-    return res.json({ order });
+    return res.json({ order, tracking: getTracking(order) });
   } catch (error) {
     return next(error);
   }
 });
 
+router.post(
+  '/:id/items/:productId/return',
+  validateParams(returnParamsSchema),
+  validateBody(returnBodySchema),
+  async (req, res, next) => {
+    try {
+      const now = new Date();
+      const existing = await Order.findOne({ _id: req.params.id, user: req.user.id });
+      if (!existing) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const check = evaluateReturnEligibility(existing, req.params.productId, now);
+      if (!check.allowed) {
+        return res.status(400).json({ error: check.reason });
+      }
+
+      // Atomic guard ensures a concurrent request cannot create a duplicate return.
+      const order = await Order.findOneAndUpdate(
+        {
+          _id: req.params.id,
+          user: req.user.id,
+          status: 'placed',
+          items: {
+            $elemMatch: {
+              product: req.params.productId,
+              'returnRequest.status': { $exists: false },
+            },
+          },
+        },
+        {
+          $set: {
+            'items.$.returnRequest': {
+              status: 'requested',
+              reason: req.body.reason,
+              requestedAt: now,
+            },
+          },
+        },
+        { new: true }
+      );
+
+      if (!order) {
+        return res.status(400).json({ error: 'Return already requested for this item' });
+      }
+
+      return res.json({ order, tracking: getTracking(order, now) });
+    } catch (error) {
+      return next(error);
+    }
+  }
+);
+
 router.get('/', async (req, res, next) => {
   try {
     const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 });
-    return res.status(200).json({ orders });
+    return res.status(200).json({
+      orders: orders.map((order) => ({
+        ...order.toObject(),
+        tracking: getTracking(order),
+      })),
+    });
   } catch (error) {
     return next(error);
   }

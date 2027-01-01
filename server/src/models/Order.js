@@ -25,6 +25,28 @@ const orderItemSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    returnRequest: {
+      type: new mongoose.Schema(
+        {
+          status: {
+            type: String,
+            enum: ['requested'],
+            required: true,
+          },
+          reason: {
+            type: String,
+            required: true,
+            trim: true,
+          },
+          requestedAt: {
+            type: Date,
+            required: true,
+          },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   { _id: false }
 );
