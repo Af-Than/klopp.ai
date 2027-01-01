@@ -47,6 +47,11 @@ const orderSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    subtotal: { type: Number, min: 0, default: 0 },
+    discount: { type: Number, min: 0, default: 0 },
+    deliveryFee: { type: Number, min: 0, default: 0 },
+    coupon: { type: String, default: '' },
+    cancelledAt: { type: Date },
     status: {
       type: String,
       enum: ['placed', 'cancelled'],

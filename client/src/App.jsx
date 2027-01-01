@@ -10,10 +10,14 @@ import CartPage from './pages/CartPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
+import DealsPage from './pages/DealsPage.jsx';
+import WishlistPage from './pages/WishlistPage.jsx';
+import CartDrawer from './components/CartDrawer.jsx';
+import { WishlistProvider } from './context/WishlistContext.jsx';
 
 function AppShell() {
   const { user, logout } = useAuth();
-  const { cart, addToCart } = useCart();
+  const { cart, addToCart, setDrawerOpen } = useCart();
   const navigate = useNavigate();
 
   const [addingId, setAddingId] = useState(null);
@@ -30,7 +34,7 @@ function AppShell() {
     setToast('');
     try {
       await addToCart(product._id, quantity);
-      setToast(`Added "${product.name}" to cart.`);
+      setDrawerOpen(true);
       return true;
     } catch (err) {
       setToast(err.message);
@@ -81,12 +85,16 @@ function AppShell() {
               <ProductDetailPage onAddToCart={handleAddToCart} addingId={addingId} />
             }
           />
+          <Route path="/deals" element={<DealsPage onAddToCart={handleAddToCart} addingId={addingId} />} />
+          <Route path="/wishlist" element={<WishlistPage onAddToCart={handleAddToCart} addingId={addingId} />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
         </Routes>
       </main>
+
+      <CartDrawer />
 
       {/* Reserved bottom-right slot for the Phase 3 AI assistant button */}
       <div
@@ -102,7 +110,9 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <AppShell />
+          <WishlistProvider>
+            <AppShell />
+          </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -24,8 +24,8 @@ The owner is learning Redis, vector search, RAG, agents and MCP.
 - Secrets go in .env (ignored by git); keep .env.example current.
 
 ## Roadmap
-1. Store: auth, products, cart, orders   <- CURRENT
-2. Redis: product cache, rate limiting
+1. Store: auth, products, cart, orders   (done)
+2. Redis: product cache, rate limiting   <- NEXT
 3. Assistant: streaming chat, product-search tool (Ollama)
 4. MCP server: narrow tools, permissions per role
 5. RAG: embeddings and vector search over products, reviews, policies
@@ -42,3 +42,6 @@ The owner is learning Redis, vector search, RAG, agents and MCP.
 
 Phase 1 is done when a customer can sign up, search, add to cart, order and see the
 order, and cannot see anyone else's.
+
+## Store rules (keep server and UI in step)
+See server/src/lib/pricing.js: 5 per product, delivery fee, coupons, 24h cancel window.

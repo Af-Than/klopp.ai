@@ -20,7 +20,7 @@ export default function SignupPage() {
       await signup(name, email, password);
       navigate('/');
     } catch (err) {
-      setError(err.message);
+      setError(err.details ? Object.values(err.details).flat().join('. ') : err.message);
     } finally {
       setSubmitting(false);
     }
@@ -79,10 +79,12 @@ export default function SignupPage() {
             id="signup-password"
             type="password"
             required
-            minLength={6}
+            minLength={8}
+            pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+            title="At least 8 characters with a letter and a number"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
+            placeholder="8+ characters, letters and numbers"
             className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none"
           />
         </div>

@@ -18,6 +18,7 @@ const listQuerySchema = z.object({
   sort: z.enum(['newest', 'price_asc', 'price_desc', 'name_asc']).default('newest'),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(24),
+  deals: z.enum(['true', 'false']).optional(),
 });
 
 const createProductSchema = z.object({
@@ -26,6 +27,7 @@ const createProductSchema = z.object({
   category: z.string().trim().min(2).max(80),
   price: z.coerce.number().min(0),
   stock: z.coerce.number().int().min(0),
+  mrp: z.coerce.number().min(0).optional(),
   imageUrl: z.string().trim().url().or(z.literal('')).default(''),
 });
 
@@ -68,7 +70,7 @@ const SORT_MAP = {
 
 router.get('/', validateQuery(listQuerySchema), async (req, res, next) => {
   try {
-    const { q, category, minPrice, maxPrice, sort, page, limit } = req.query;
+    const { q, category, minPrice, maxPrice, sort, page, limit, deals } = req.query;
     const filter = {};
 
     if (category && category.toLowerCase() !== 'all') {
@@ -84,6 +86,10 @@ router.get('/', validateQuery(listQuerySchema), async (req, res, next) => {
     if (q) {
       const regex = new RegExp(escapeRegex(q), 'i');
       filter.$or = [{ name: regex }, { description: regex }, { category: regex }];
+    }
+
+    if (deals === 'true') {
+      filter.$expr = { $gt: ['$mrp', '$price'] };
     }
 
     const skip = (page - 1) * limit;
@@ -109,6 +115,17 @@ router.get('/categories', async (_req, res, next) => {
   try {
     const categories = await Product.distinct('category');
     return res.status(200).json({ categories: categories.sort() });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/:id/related', validateParams(objectIdParamsSchema), async (req, res, next) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) return res.status(404).json({ error: 'Product not found' });
+    const products = await Product.find({ category: product.category, _id: { $ne: product._id } }).limit(4);
+    return res.json({ products });
   } catch (error) {
     return next(error);
   }

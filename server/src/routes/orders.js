@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Cart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
+import { CANCEL_WINDOW_HOURS, MAX_PER_ITEM, priceOrder } from '../lib/pricing.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
@@ -12,89 +13,145 @@ const objectIdParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid order ID'),
 });
 
-const placeOrderSchema = z
-  .object({
-    shippingAddress: z
-      .object({
-        fullName: z.string().trim().min(2).max(100),
-        line1: z.string().trim().min(3).max(200),
-        city: z.string().trim().min(2).max(80),
-        postalCode: z.string().trim().min(3).max(20),
-      })
-      .optional(),
-  })
-  .default({});
+const placeOrderSchema = z.object({
+  shippingAddress: z.object({
+    fullName: z.string().trim().min(2).max(100),
+    line1: z.string().trim().min(3).max(200),
+    city: z.string().trim().min(2).max(80),
+    postalCode: z.string().trim().regex(/^[A-Za-z0-9 -]{3,10}$/, 'Invalid postal code'),
+  }),
+  couponCode: z.string().trim().max(20).default(''),
+});
+
+const quoteSchema = z.object({ couponCode: z.string().trim().max(20).default('') });
+
+// Counts cancelled orders too, so cancel-and-reorder cannot reuse a first-order coupon.
+async function isFirstOrder(userId) {
+  return !(await Order.exists({ user: userId }));
+}
 
 /**
- * Restores stock for items already decremented if a later item fails validation.
+ * Restores stock when an order fails part-way or is cancelled.
  */
-async function rollbackStock(decremented) {
+async function restoreStock(items) {
   await Promise.all(
-    decremented.map(({ productId, quantity }) =>
-      Product.findByIdAndUpdate(productId, { $inc: { stock: quantity } })
-    )
+    items.map(({ product, quantity }) => Product.findByIdAndUpdate(product, { $inc: { stock: quantity } }))
   );
 }
 
 router.use(requireAuth);
 
-router.post('/', validateBody(placeOrderSchema), async (req, res, next) => {
-  const decremented = [];
+// Price preview for the cart page. The order recalculates everything again.
+router.post('/quote', validateBody(quoteSchema), async (req, res, next) => {
   try {
-    const cart = await Cart.findOne({ user: req.user.id });
-    if (!cart || cart.items.length === 0) {
-      return res.status(400).json({ error: 'Your cart is empty' });
-    }
+    const cart = await Cart.findOne({ user: req.user.id }).populate('items.product');
+    const subtotal = (cart?.items ?? [])
+      .filter((item) => item.product)
+      .reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const firstOrder = await isFirstOrder(req.user.id);
+    return res.json(priceOrder({ subtotal, code: req.body.couponCode, isFirstOrder: firstOrder }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/', validateBody(placeOrderSchema), async (req, res, next) => {
+  const reserved = [];
+  let claimed = null;
+  let created = false;
+
+  // Puts stock and cart back if the order does not go through.
+  async function undo() {
+    await restoreStock(reserved);
+    if (claimed) await Cart.updateOne({ _id: claimed._id }, { $set: { items: claimed.items } });
+  }
+
+  try {
+    // Empty the cart and read it in one step, so a double-click cannot order it twice.
+    claimed = await Cart.findOneAndUpdate(
+      { user: req.user.id, 'items.0': { $exists: true } },
+      { $set: { items: [] } }
+    ); // returns the cart as it was before the update
+    if (!claimed) return res.status(400).json({ error: 'Your cart is empty' });
 
     const orderItems = [];
-    let total = 0;
+    let subtotal = 0;
 
-    for (const item of cart.items) {
+    for (const item of claimed.items) {
+      if (item.quantity > MAX_PER_ITEM) {
+        await undo();
+        return res.status(400).json({ error: `Limit of ${MAX_PER_ITEM} per product` });
+      }
+
       // Atomic conditional decrement prevents overselling under concurrent requests.
-      const updatedProduct = await Product.findOneAndUpdate(
+      const product = await Product.findOneAndUpdate(
         { _id: item.product, stock: { $gte: item.quantity } },
         { $inc: { stock: -item.quantity } },
         { new: true }
       );
 
-      if (!updatedProduct) {
-        await rollbackStock(decremented);
+      if (!product) {
+        await undo();
         const existing = await Product.findById(item.product);
-        if (!existing) {
-          return res.status(400).json({ error: 'A product in your cart is no longer available' });
-        }
         return res.status(400).json({
-          error: `Insufficient stock for "${existing.name}" (available: ${existing.stock})`,
+          error: existing
+            ? `Insufficient stock for "${existing.name}" (available: ${existing.stock})`
+            : 'A product in your cart is no longer available',
         });
       }
 
-      decremented.push({ productId: updatedProduct._id, quantity: item.quantity });
+      reserved.push({ product: product._id, quantity: item.quantity });
       orderItems.push({
-        product: updatedProduct._id,
-        name: updatedProduct.name,
-        price: updatedProduct.price,
+        product: product._id,
+        name: product.name,
+        price: product.price,
         quantity: item.quantity,
-        imageUrl: updatedProduct.imageUrl,
+        imageUrl: product.imageUrl,
       });
-      total += updatedProduct.price * item.quantity;
+      subtotal += product.price * item.quantity;
     }
 
+    const price = priceOrder({
+      subtotal,
+      code: req.body.couponCode,
+      isFirstOrder: await isFirstOrder(req.user.id),
+    });
+    if (price.couponError) {
+      await undo();
+      return res.status(400).json({ error: price.couponError });
+    }
+
+    const { couponError, ...amounts } = price;
     const order = await Order.create({
       user: req.user.id,
       items: orderItems,
-      total,
-      status: 'placed',
-      ...(req.body.shippingAddress ? { shippingAddress: req.body.shippingAddress } : {}),
+      ...amounts,
+      shippingAddress: req.body.shippingAddress,
     });
-
-    cart.items = [];
-    await cart.save();
+    created = true;
 
     return res.status(201).json({ order });
   } catch (error) {
-    if (decremented.length > 0) {
-      await rollbackStock(decremented).catch(() => {});
+    if (!created) await undo().catch((e) => console.error('Order rollback failed:', e));
+    return next(error);
+  }
+});
+
+router.post('/:id/cancel', validateParams(objectIdParamsSchema), async (req, res, next) => {
+  try {
+    const cutoff = new Date(Date.now() - CANCEL_WINDOW_HOURS * 60 * 60 * 1000);
+    // Matching on status makes a second cancel a no-op, so stock is restored once.
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id, status: 'placed', createdAt: { $gte: cutoff } },
+      { status: 'cancelled', cancelledAt: new Date() },
+      { new: true }
+    );
+    if (!order) {
+      return res.status(400).json({ error: `Only your own orders from the last ${CANCEL_WINDOW_HOURS} hours can be cancelled` });
     }
+    await restoreStock(order.items);
+    return res.json({ order });
+  } catch (error) {
     return next(error);
   }
 });

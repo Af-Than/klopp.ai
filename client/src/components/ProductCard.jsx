@@ -2,13 +2,16 @@ import { Link } from 'react-router-dom';
 import { ShoppingCart } from 'lucide-react';
 import Button from './Button.jsx';
 import Price from './Price.jsx';
+import { Deal, Rating } from './Deal.jsx';
+import WishlistButton from './WishlistButton.jsx';
 
 export default function ProductCard({ product, onAddToCart, adding = false }) {
   const inStock = product.stock > 0;
   const lowStock = product.stock > 0 && product.stock <= 5;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs transition-shadow hover:shadow-md">
+    <div className="relative flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs transition-shadow hover:shadow-md">
+      <WishlistButton productId={product._id} className="absolute right-2 top-2 z-10" />
       <Link
         to={`/products/${product._id}`}
         className="block aspect-[4/3] w-full overflow-hidden bg-slate-100"
@@ -51,7 +54,12 @@ export default function ProductCard({ product, onAddToCart, adding = false }) {
           )}
         </div>
 
-        <div className="mt-4 pt-1">
+        <div className="mt-1 space-y-1">
+          <Deal product={product} />
+          <Rating product={product} />
+        </div>
+
+        <div className="mt-auto pt-3">
           <Button
             variant="primary"
             size="sm"

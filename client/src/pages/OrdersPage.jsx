@@ -36,6 +36,17 @@ export default function OrdersPage() {
     };
   }, [user, authLoading]);
 
+  async function cancelOrder(id) {
+    if (!window.confirm('Cancel this order?')) return;
+    setError('');
+    try {
+      const { order } = await apiFetch(`/api/orders/${id}/cancel`, { method: 'POST' });
+      setOrders((list) => list.map((o) => (o._id === id ? order : o)));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   if (authLoading || loading) {
     return (
       <div className="space-y-4">
@@ -103,12 +114,19 @@ export default function OrdersPage() {
               </div>
               <div>
                 <span className="block uppercase text-slate-400">Status</span>
-                <span className="inline-block rounded bg-emerald-100 px-2 py-0.5 font-semibold capitalize text-emerald-800">
+                <span className="inline-block rounded bg-slate-200 px-2 py-0.5 font-semibold capitalize text-slate-800">
                   {order.status}
                 </span>
               </div>
             </div>
-            <div className="font-mono text-xs text-slate-500">ID: {order._id}</div>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-xs text-slate-500">ID: {order._id}</span>
+              {order.status === 'placed' && Date.now() - new Date(order.createdAt) < 24 * 60 * 60 * 1000 && (
+                <Button variant="outline" size="sm" onClick={() => cancelOrder(order._id)}>
+                  Cancel order
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="divide-y divide-slate-100 p-4">

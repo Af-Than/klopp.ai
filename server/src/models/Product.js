@@ -32,6 +32,9 @@ const productSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    mrp: { type: Number, min: 0, default: 0 }, // list price; a deal when above price
+    ratingAvg: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
     stock: {
       type: Number,
       required: true,

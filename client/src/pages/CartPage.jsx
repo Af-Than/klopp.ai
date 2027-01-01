@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
@@ -15,12 +15,28 @@ export default function CartPage() {
   const [busyId, setBusyId] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [quote, setQuote] = useState(null);
   const [address, setAddress] = useState({
     fullName: '',
     line1: '',
     city: '',
     postalCode: '',
   });
+
+  // The server prices the order; this re-asks whenever the cart or coupon changes.
+  useEffect(() => {
+    if (!user || cart.items.length === 0) return;
+    let active = true;
+    setQuote(null);
+    apiFetch('/api/orders/quote', { method: 'POST', body: JSON.stringify({ couponCode }) })
+      .then((data) => active && setQuote(data))
+      .catch((err) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [user, cart.subtotal, cart.itemCount, couponCode]);
 
   if (authLoading || cartLoading) {
     return (
@@ -90,10 +106,13 @@ export default function CartPage() {
     setPlacing(true);
     setError('');
     try {
-      const hasAnyAddressField = Object.values(address).some((v) => v.trim().length > 0);
       await apiFetch('/api/orders', {
         method: 'POST',
-        body: JSON.stringify(hasAnyAddressField ? { shippingAddress: address } : {}),
+        // A coupon that no longer applies is shown as an error above and not sent.
+        body: JSON.stringify({
+          shippingAddress: address,
+          couponCode: quote?.coupon ?? '',
+        }),
       });
       clearLocalCart();
       navigate('/orders');
@@ -169,7 +188,7 @@ export default function CartPage() {
                   </span>
                   <button
                     type="button"
-                    disabled={busyId === product.id || quantity >= product.stock}
+                    disabled={busyId === product.id || quantity >= Math.min(product.stock, 5)}
                     onClick={() => handleQtyChange(product.id, quantity + 1)}
                     className="p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                     aria-label="Increase quantity"
@@ -209,20 +228,49 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Delivery</span>
-                <span className="font-medium text-emerald-700">Free</span>
+                <span>{quote ? (quote.deliveryFee ? `₹${quote.deliveryFee}` : 'Free') : '...'}</span>
               </div>
+              {quote?.discount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Coupon {quote.coupon}</span>
+                  <span>−₹{quote.discount}</span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Coupon code"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault(); // Enter applies the coupon, it must not place the order
+                    setCouponCode(couponInput.trim());
+                  }}
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm uppercase"
+                />
+                <Button variant="outline" size="sm" onClick={() => setCouponCode(couponInput.trim())}>
+                  Apply
+                </Button>
+              </div>
+              {quote?.couponError && <p className="mt-1 text-xs text-red-600">{quote.couponError}</p>}
             </div>
 
             <div className="flex items-center justify-between text-base font-bold text-slate-900">
               <span>Order Total</span>
-              <Price amount={cart.subtotal} className="text-xl" />
+              <Price amount={quote?.total ?? cart.subtotal} className="text-xl" />
             </div>
 
             <div className="space-y-2.5 border-t border-slate-100 pt-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Shipping Address (Optional)
+                Shipping Address
               </p>
               <input
+                required
+                minLength={2}
                 type="text"
                 placeholder="Full name"
                 value={address.fullName}
@@ -230,6 +278,8 @@ export default function CartPage() {
                 className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-700 focus:outline-none"
               />
               <input
+                required
+                minLength={3}
                 type="text"
                 placeholder="Street address"
                 value={address.line1}
@@ -238,6 +288,8 @@ export default function CartPage() {
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
+                  required
+                  minLength={2}
                   type="text"
                   placeholder="City"
                   value={address.city}
@@ -245,6 +297,9 @@ export default function CartPage() {
                   className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-700 focus:outline-none"
                 />
                 <input
+                  required
+                  minLength={3}
+                  maxLength={10}
                   type="text"
                   placeholder="PIN code"
                   value={address.postalCode}

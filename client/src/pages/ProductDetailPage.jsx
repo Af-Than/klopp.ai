@@ -3,6 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import Price from '../components/Price.jsx';
+import ProductCard from '../components/ProductCard.jsx';
+import Reviews from '../components/Reviews.jsx';
+import WishlistButton from '../components/WishlistButton.jsx';
+import { Deal, Rating } from '../components/Deal.jsx';
 import { apiFetch } from '../lib/api.js';
 
 export default function ProductDetailPage({ onAddToCart, addingId }) {
@@ -12,6 +16,7 @@ export default function ProductDetailPage({ onAddToCart, addingId }) {
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [related, setRelated] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -28,6 +33,12 @@ export default function ProductDetailPage({ onAddToCart, addingId }) {
       .finally(() => {
         if (active) setLoading(false);
       });
+    setRelated([]);
+    apiFetch(`/api/products/${id}/related`)
+      .then((data) => {
+        if (active) setRelated(data.products);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -62,7 +73,7 @@ export default function ProductDetailPage({ onAddToCart, addingId }) {
   }
 
   const inStock = product.stock > 0;
-  const maxQty = Math.min(product.stock, 10);
+  const maxQty = Math.min(product.stock, 5);
 
   async function handleBuyNow() {
     const ok = await onAddToCart(product, quantity);
@@ -110,10 +121,15 @@ export default function ProductDetailPage({ onAddToCart, addingId }) {
               {product.category}
             </span>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">{product.name}</h1>
+            <div className="mt-2 flex items-center justify-between">
+              <Rating product={product} />
+              <WishlistButton productId={product._id} />
+            </div>
           </div>
 
           <div className="border-y border-slate-100 py-3">
             <Price amount={product.price} className="text-2xl" />
+            <Deal product={product} />
             <p className="mt-1 text-xs text-slate-500">Inclusive of all taxes</p>
           </div>
 
@@ -185,6 +201,23 @@ export default function ProductDetailPage({ onAddToCart, addingId }) {
           </div>
         </div>
       </div>
+
+      <Reviews
+        key={product._id}
+        productId={product._id}
+        onSaved={() => apiFetch(`/api/products/${id}`).then((d) => setProduct(d.product))}
+      />
+
+      {related.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold">Related products</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {related.map((p) => (
+              <ProductCard key={p._id} product={p} onAddToCart={onAddToCart} adding={addingId === p._id} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

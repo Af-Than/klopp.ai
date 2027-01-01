@@ -1,12 +1,10 @@
 import bcrypt from 'bcryptjs';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { User } from './models/User.js';
 import { Product } from './models/Product.js';
-
-function placeholderImage(label) {
-  return `https://placehold.co/600x450/f1f5f9/0f172a?text=${encodeURIComponent(label)}`;
-}
 
 const PRODUCTS = [
   // Electronics (6)
@@ -16,7 +14,6 @@ const PRODUCTS = [
     category: 'Electronics',
     price: 4999,
     stock: 18,
-    imageUrl: placeholderImage('ANC Headphones'),
     description:
       'Over-ear Bluetooth 5.3 headphones with hybrid active noise cancellation, 40-hour battery life, USB-C fast charging, and memory-foam ear cushions for all-day desk or travel use.',
   },
@@ -26,7 +23,6 @@ const PRODUCTS = [
     category: 'Electronics',
     price: 3799,
     stock: 12,
-    imageUrl: placeholderImage('Mechanical Keyboard'),
     description:
       'Compact 84-key hot-swappable mechanical keyboard with tactile brown switches, double-shot PBT keycaps, aluminum top plate, and detachable braided USB-C cable.',
   },
@@ -36,7 +32,6 @@ const PRODUCTS = [
     category: 'Electronics',
     price: 1899,
     stock: 25,
-    imageUrl: placeholderImage('USB-C Hub'),
     description:
       'Anodized aluminum USB-C adapter featuring 4K 60Hz HDMI output, 100W Power Delivery pass-through, two USB 3.0 ports, Gigabit Ethernet, and SD/microSD card readers.',
   },
@@ -46,7 +41,6 @@ const PRODUCTS = [
     category: 'Electronics',
     price: 2999,
     stock: 15,
-    imageUrl: placeholderImage('65W Power Bank'),
     description:
       'High-capacity portable charger capable of fast-charging laptops, tablets, and phones simultaneously via dual USB-C PD and single USB-A ports with a digital percentage display.',
   },
@@ -56,7 +50,6 @@ const PRODUCTS = [
     category: 'Electronics',
     price: 2299,
     stock: 4,
-    imageUrl: placeholderImage('1080p Webcam'),
     description:
       'Full HD 30fps USB webcam with dual noise-reducing microphones, automatic low-light correction, built-in sliding privacy cover, and universal monitor clip.',
   },
@@ -66,7 +59,6 @@ const PRODUCTS = [
     category: 'Electronics',
     price: 1499,
     stock: 22,
-    imageUrl: placeholderImage('Vertical Mouse'),
     description:
       'Wireless 2.4GHz and Bluetooth ergonomic mouse angled at 57 degrees to reduce wrist strain, with quiet clicks, adjustable 800–2400 DPI, and rechargeable battery.',
   },
@@ -78,7 +70,6 @@ const PRODUCTS = [
     category: 'Home & Kitchen',
     price: 2699,
     stock: 14,
-    imageUrl: placeholderImage('Gooseneck Kettle'),
     description:
       '304 stainless steel pour-over kettle with precision gooseneck spout, 1200W rapid boil, auto shut-off, boil-dry protection, and cool-touch handle.',
   },
@@ -88,7 +79,6 @@ const PRODUCTS = [
     category: 'Home & Kitchen',
     price: 1699,
     stock: 20,
-    imageUrl: placeholderImage('Cast Iron Skillet'),
     description:
       'Heavy-gauge 26cm cast iron frying pan pre-seasoned with vegetable oil for even heat retention on gas, induction, or oven cooking.',
   },
@@ -98,7 +88,6 @@ const PRODUCTS = [
     category: 'Home & Kitchen',
     price: 4499,
     stock: 9,
-    imageUrl: placeholderImage('Air Purifier'),
     description:
       'Compact bedroom and study air purifier with 3-stage True HEPA-13 filtration, activated carbon layer for odors, 24dB sleep mode, and filter replacement indicator.',
   },
@@ -108,7 +97,6 @@ const PRODUCTS = [
     category: 'Home & Kitchen',
     price: 1399,
     stock: 30,
-    imageUrl: placeholderImage('Cotton Towel Set'),
     description:
       '550 GSM combed ring-spun cotton towels (2 bath towels, 2 hand towels) designed for quick absorption, soft texture, and durable double-stitched hems.',
   },
@@ -118,7 +106,6 @@ const PRODUCTS = [
     category: 'Home & Kitchen',
     price: 1999,
     stock: 0,
-    imageUrl: placeholderImage('LED Desk Lamp'),
     description:
       'Clamp-mounted articulating LED desk lamp with 5 color temperatures, stepless dimming, flicker-free diffuser, and memory function for late-night reading.',
   },
@@ -130,7 +117,6 @@ const PRODUCTS = [
     category: 'Books',
     price: 1250,
     stock: 28,
-    imageUrl: placeholderImage('Data-Intensive Apps'),
     description:
       'Comprehensive guide to the principles behind reliable, scalable, and maintainable distributed systems, covering replication, partitioning, consensus, and stream processing.',
   },
@@ -140,7 +126,6 @@ const PRODUCTS = [
     category: 'Books',
     price: 899,
     stock: 19,
-    imageUrl: placeholderImage('Clean Architecture'),
     description:
       'Practical rules for structuring software systems so business logic remains independent of frameworks, databases, and UI layers over long product lifecycles.',
   },
@@ -150,7 +135,6 @@ const PRODUCTS = [
     category: 'Books',
     price: 1099,
     stock: 16,
-    imageUrl: placeholderImage('Pragmatic Programmer'),
     description:
       'Updated classic covering modern software craftsmanship, orthogonal design, automated testing, debugging discipline, and career-long learning habits.',
   },
@@ -160,7 +144,6 @@ const PRODUCTS = [
     category: 'Books',
     price: 499,
     stock: 40,
-    imageUrl: placeholderImage('Atomic Habits'),
     description:
       'Actionable framework for building good habits and breaking bad ones through small daily compounding improvements and environment design.',
   },
@@ -170,7 +153,6 @@ const PRODUCTS = [
     category: 'Books',
     price: 449,
     stock: 32,
-    imageUrl: placeholderImage('Deep Work'),
     description:
       'Strategies for cultivating distraction-free concentration in a hyper-connected workplace to master complex skills and produce meaningful output.',
   },
@@ -182,7 +164,6 @@ const PRODUCTS = [
     category: 'Fashion',
     price: 699,
     stock: 45,
-    imageUrl: placeholderImage('Cotton T-Shirt'),
     description:
       '180 GSM breathable organic cotton crewneck tee with a relaxed regular fit, pre-shrunk fabric, and reinforced collar ribbing.',
   },
@@ -192,7 +173,6 @@ const PRODUCTS = [
     category: 'Fashion',
     price: 2199,
     stock: 17,
-    imageUrl: placeholderImage('28L Backpack'),
     description:
       'Minimalist daily backpack with padded 16-inch laptop sleeve, hidden passport pocket, side bottle holders, luggage pass-through strap, and weather-resistant nylon shell.',
   },
@@ -202,7 +182,6 @@ const PRODUCTS = [
     category: 'Fashion',
     price: 1799,
     stock: 20,
-    imageUrl: placeholderImage('Canvas Sneakers'),
     description:
       'Lightweight vulcanized rubber-sole sneakers with cushioned EVA insole and durable breathable canvas upper suited for daily walking.',
   },
@@ -212,7 +191,6 @@ const PRODUCTS = [
     category: 'Fashion',
     price: 2499,
     stock: 11,
-    imageUrl: placeholderImage('Windbreaker Jacket'),
     description:
       'Lightweight DWR-coated windbreaker that folds into its own zippered chest pocket, featuring adjustable hood, elastic cuffs, and reflective trim.',
   },
@@ -222,7 +200,6 @@ const PRODUCTS = [
     category: 'Fashion',
     price: 599,
     stock: 26,
-    imageUrl: placeholderImage('Knit Beanie'),
     description:
       'Soft merino-wool blend cuff beanie offering warm insulation without itchiness, sized for comfortable everyday wear in cool weather.',
   },
@@ -234,7 +211,6 @@ const PRODUCTS = [
     category: 'Sports & Fitness',
     price: 1199,
     stock: 24,
-    imageUrl: placeholderImage('Yoga Mat 6mm'),
     description:
       'Dual-texture 6mm high-density TPE exercise mat with alignment lines, sweat-resistant closed-cell surface, and included carry strap.',
   },
@@ -244,7 +220,6 @@ const PRODUCTS = [
     category: 'Sports & Fitness',
     price: 899,
     stock: 35,
-    imageUrl: placeholderImage('1L Steel Bottle'),
     description:
       'Double-wall vacuum-insulated 18/8 stainless steel water bottle that keeps drinks cold for 24 hours or hot for 12 hours, with leak-proof straw cap.',
   },
@@ -254,7 +229,6 @@ const PRODUCTS = [
     category: 'Sports & Fitness',
     price: 649,
     stock: 29,
-    imageUrl: placeholderImage('Resistance Bands'),
     description:
       'Five progressive latex-free fabric resistance bands ranging from extra-light to extra-heavy for home strength training, mobility, and warm-ups.',
   },
@@ -264,7 +238,6 @@ const PRODUCTS = [
     category: 'Sports & Fitness',
     price: 499,
     stock: 31,
-    imageUrl: placeholderImage('Jump Rope'),
     description:
       'Adjustable 3-meter steel wire jump rope coated in PVC with smooth dual ball bearings and knurled non-slip aluminum handles.',
   },
@@ -274,7 +247,6 @@ const PRODUCTS = [
     category: 'Sports & Fitness',
     price: 449,
     stock: 19,
-    imageUrl: placeholderImage('Hand Grip'),
     description:
       'Ergonomic forearm and grip trainer with dial-adjustable resistance from 10 kg to 60 kg and built-in mechanical rep counter.',
   },
@@ -286,7 +258,6 @@ const PRODUCTS = [
     category: 'Stationery',
     price: 399,
     stock: 50,
-    imageUrl: placeholderImage('A5 Dotted Notebook'),
     description:
       'Lay-flat thread-bound A5 notebook with 120 GSM acid-free ivory dotted paper, ribbon bookmark, elastic closure, and expandable back pocket.',
   },
@@ -296,7 +267,6 @@ const PRODUCTS = [
     category: 'Stationery',
     price: 299,
     stock: 60,
-    imageUrl: placeholderImage('Gel Pen Pack'),
     description:
       'Quick-drying archival black ink 0.5mm needle-tip gel pens with soft rubberized grip barrels that prevent smudging during fast note-taking.',
   },
@@ -306,7 +276,6 @@ const PRODUCTS = [
     category: 'Stationery',
     price: 899,
     stock: 15,
-    imageUrl: placeholderImage('Wool Desk Mat'),
     description:
       'Large 90x40cm charcoal felt desk pad that protects wooden surfaces, dampens keyboard acoustics, and provides a clean workspace boundary.',
   },
@@ -316,11 +285,30 @@ const PRODUCTS = [
     category: 'Stationery',
     price: 1149,
     stock: 21,
-    imageUrl: placeholderImage('Laptop Riser'),
     description:
       'Six-angle adjustable aluminum laptop stand with silicone anti-slip pads, open-frame airflow design, and compact travel pouch.',
   },
 ];
+
+// List prices for products that are on offer.
+const DEALS = {
+  'soundcraft-pro-wireless-anc-headphones': 7999,
+  'keyforge-75-mechanical-keyboard': 4999,
+  'voltpulse-20000mah-65w-power-bank': 3999,
+  'brewmaster-gooseneck-electric-kettle': 3499,
+  'pureair-hepa-13-desk-air-purifier': 5999,
+  'atomic-habits-james-clear': 799,
+  'commuter-28l-laptop-backpack': 2999,
+  'trailstride-canvas-low-top-sneakers': 2499,
+  'gripcore-6mm-non-slip-yoga-mat': 1699,
+  'gridnote-a5-dotted-notebook': 549,
+};
+
+// A downloaded photo wins over the bundled illustration.
+function imageFor(slug) {
+  const photo = new URL(`../../client/public/products/${slug}.jpg`, import.meta.url);
+  return `/products/${slug}.${existsSync(fileURLToPath(photo)) ? 'jpg' : 'svg'}`;
+}
 
 async function seed() {
   await connectDB(env.MONGODB_URI);
@@ -341,7 +329,7 @@ async function seed() {
   );
 
   for (const item of PRODUCTS) {
-    await Product.findOneAndUpdate({ slug: item.slug }, item, {
+    await Product.findOneAndUpdate({ slug: item.slug }, { ...item, mrp: DEALS[item.slug] ?? 0, imageUrl: imageFor(item.slug) }, {
       upsert: true,
       new: true,
       setDefaultsOnInsert: true,

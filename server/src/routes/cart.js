@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Cart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
+import { MAX_PER_ITEM } from '../lib/pricing.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
@@ -11,11 +12,11 @@ const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 
 const addItemSchema = z.object({
   productId: z.string().regex(objectIdRegex, 'Invalid product ID'),
-  quantity: z.coerce.number().int().min(1).max(99).default(1),
+  quantity: z.coerce.number().int().min(1).max(MAX_PER_ITEM).default(1),
 });
 
 const updateItemSchema = z.object({
-  quantity: z.coerce.number().int().min(0).max(99),
+  quantity: z.coerce.number().int().min(0).max(MAX_PER_ITEM),
 });
 
 const productIdParamSchema = z.object({
@@ -97,6 +98,10 @@ router.post('/items', validateBody(addItemSchema), async (req, res, next) => {
     );
     const currentQty = existingIndex >= 0 ? cart.items[existingIndex].quantity : 0;
     const nextQty = currentQty + quantity;
+
+    if (nextQty > MAX_PER_ITEM) {
+      return res.status(400).json({ error: `Limit of ${MAX_PER_ITEM} per product` });
+    }
 
     if (nextQty > product.stock) {
       return res.status(400).json({

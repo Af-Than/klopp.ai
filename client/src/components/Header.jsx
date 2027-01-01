@@ -204,6 +204,18 @@ export default function Header({
       <div className="bg-teal-800 text-teal-50">
         <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1.5 text-xs font-medium">
           <Link
+            to="/deals"
+            className="shrink-0 rounded px-2.5 py-1 font-bold text-amber-300 hover:bg-teal-700"
+          >
+            Offers
+          </Link>
+          <Link
+            to="/wishlist"
+            className="shrink-0 rounded px-2.5 py-1 hover:bg-teal-700"
+          >
+            Wishlist
+          </Link>
+          <Link
             to="/products"
             className="shrink-0 rounded px-2.5 py-1 transition-colors hover:bg-teal-700 hover:text-white"
           >
